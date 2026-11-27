@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="zh-Hant" data-venue="new-gym">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成大體育館人數分析</title>
+<script>
+  try {
+    if (localStorage.getItem("ncku-gym-theme") === "dark") {
+      document.documentElement.dataset.theme = "dark";
+    }
+  } catch { /* 無法讀取偏好時沿用淺色模式。 */ }
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    color: #172b29;
+    --ink: #172730;
+    --muted: #50616c;
+    --line: #dbe3e7;
+    --paper: #fff;
+  }
+  [data-venue="new-gym"] { --accent: #14765c; --accent-end: #20977b; --tint: #e3f4ee; --page: #edf7f3; }
+  [data-venue="pool"] { --accent: #2165a6; --accent-end: #348ad0; --tint: #e5f1fc; --page: #eef5fc; }
+  [data-venue="combo"] { --accent: #7050a7; --accent-end: #8b67c6; --tint: #efe8fa; --page: #f5f0fa; }
+  [data-venue="victory"] { --accent: #b42339; --accent-end: #e05263; --tint: #fce8eb; --page: #fff1f3; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100vh; background-color: var(--page); transition: background-color 240ms ease; }
+  main { width: min(1260px, 100% - 48px); margin: 0 auto; padding: 34px 0 28px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 19px; }
+  h1 { margin: 0; font-size: clamp(24px, 4vw, 40px); letter-spacing: -.035em; }
+  h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+  p { margin: 0; }
+  .source { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #theme-toggle {
+    position: relative; display: inline-grid; place-items: center;
+    width: 46px; height: 46px; padding: 0; border-radius: 50%;
+  }
+  #theme-toggle svg { width: 24px; height: 24px; }
+  #theme-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+  #theme-toggle[aria-pressed="false"] .theme-sun,
+  #theme-toggle[aria-pressed="true"] .theme-moon { display: none; }
+  .theme-tooltip {
+    display: none; position: absolute; z-index: 3; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    padding: 5px 8px; border-radius: 6px; background: var(--ink); color: var(--paper);
+    font-size: 14px; line-height: 1.4; white-space: nowrap; pointer-events: none;
+  }
+  #theme-toggle:is(:hover, :focus-visible) .theme-tooltip { display: block; }
+  button, select, input { font: inherit; }
+  button, select, input[type="date"] {
+    min-height: 42px; padding: 8px 12px; color: var(--ink); background: var(--paper);
+    border: 1px solid #c6d7ce; border-radius: 9px;
+  }
+  button, select { cursor: pointer; }
+  button:hover:enabled { background: var(--tint); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .venues { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .venues button {
+    display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 66px;
+    padding: 6px 9px; border-radius: 13px; border-color: color-mix(in srgb, var(--accent) 23%, white);
+    background: color-mix(in srgb, var(--tint) 90%, white); color: var(--accent); font-size: 22px; font-weight: 700; text-align: center;
+  }
+  .venues button:hover { border-color: var(--accent); }
+  .venues button[aria-pressed="true"] {
+    color: #fff; border-color: var(--accent);
+    background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 95%, white), color-mix(in srgb, color-mix(in srgb, var(--accent) 64%, var(--accent-end)) 95%, white));
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 19%, transparent);
+  }
+  .dashboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .panel-heading { margin: 0 0 10px; display: flex; align-items: center; gap: 9px; }
+  .panel-heading::before { content: ""; width: 4px; height: 19px; border-radius: 4px; background: var(--accent); }
+  .selection { font-weight: 650; font-size: 16px; }
+  @media (max-width: 850px) { .dashboard { grid-template-columns: minmax(0, 1fr); } }
+  @media (min-width: 851px) {
+    .dashboard { align-items: stretch; row-gap: 0; }
+    .dashboard > .card { display: grid; grid-row: span 5; grid-template-rows: subgrid; }
+    .dashboard .panel-heading { grid-row: 1; }
+    .dashboard .filters { grid-row: 2; }
+    .dashboard .chart-header { grid-row: 3; }
+    .dashboard :is(.plot, .empty) { grid-row: 4; grid-column: 1; align-self: start; }
+    .dashboard .legend { grid-row: 5; align-self: start; }
+  }
+  .update-note { font-size: 12px; color: var(--muted); margin: 14px 2px 0; }
+  #status:empty { margin: 0; }
+  #status { font-size: 12px; color: var(--muted); margin: 14px 2px 0; overflow-wrap: anywhere; }
+  #status[data-error="true"] { color: #9c3a17; }
+  .card { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: 0 5px 20px #2535450a; }
+  .dashboard > .card { padding-bottom: 18px; }
+  .filters, .date-row { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+  .filters { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 640; }
+  .field select, .field input { font-size: 15px; font-weight: 500; }
+  /* #weekday { width: 112px; } */
+  #weeks {
+    appearance: none;
+    padding-right: 34px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23172730' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px 16px;
+  }
+  #weekday {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;
+    flex: 1 1 260px; max-width: 320px; min-width: 0;
+  }
+  #weekday button { min-width: 0; padding-inline: 0; font-size: 15px; font-weight: 600; }
+  #weekday button[aria-pressed="true"] {
+    color: var(--accent); border-color: var(--accent); background: var(--tint); font-weight: 700;
+  }
+  .chart-header { margin: 20px 0 12px; }
+  .summary { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 8px; }
+  .selection-range { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .plot-canvas { position: relative; }
+  .threshold-controls {
+    display: flex; justify-content: flex-end; align-items: center;
+    gap: 6px; margin: 0 19px 6px 0; font-size: 13px; color: var(--muted);
+  }
+  .threshold-toggle, .threshold-value {
+    min-height: 30px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--paper); color: var(--muted); padding: 3px 7px;
+  }
+  .threshold-toggle { display: inline-flex; align-items: center; gap: 6px; }
+  .threshold-toggle::before { content: ""; width: 13px; border-top: 2px dashed currentColor; }
+  .threshold-toggle[aria-pressed="true"] { color: var(--crowding, #b91c1c); }
+  .threshold-value { width: 64px; font-variant-numeric: tabular-nums; }
+  svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  svg text { font-family: inherit; fill: var(--muted); font-size: 12px; }
+  svg .crowding-label {
+    fill: var(--crowding, #b91c1c); stroke: var(--paper); stroke-width: 3px; paint-order: stroke;
+  }
+  .tooltip {
+    position: absolute; z-index: 1; max-width: min(255px, 100%); max-height: 230px;
+    overflow: auto; padding: 9px 12px; background: #17332d; color: #fff; border-radius: 9px;
+    font-size: 13px; line-height: 1.5; white-space: pre-line; box-shadow: 0 5px 18px #12282025;
+    pointer-events: none;
+  }
+  .legend { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; min-height: 28px; margin-top: 11px; }
+  .legend:empty { display: none; }
+  .legend-item { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+  #weekly button.legend-item {
+    min-height: 28px; padding: 3px 0; border: 0; background: transparent;
+  }
+  #weekly button.legend-item[aria-pressed="true"]:hover { text-decoration: underline; }
+  button.legend-item[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
+  button.legend-item.is-average { font-weight: 700; }
+  button.legend-item.is-average[aria-pressed="true"] { color: var(--accent); }
+  .swatch { width: 18px; height: 3px; border-radius: 3px; }
+  .empty { padding: 64px 8px; min-height: 220px; text-align: center; color: var(--muted); }
+  @media (max-width: 650px) {
+    .venues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    main { width: calc(100% - 24px); padding-top: 20px; }
+    .venues button { min-height: 54px; padding: 10px; font-size: 16px; }
+    header { align-items: start; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .card { padding: 14px; border-radius: 14px; }
+    h2 { font-size: 20px; }
+  }
+  .schedule { margin: 16px 0 0; padding: 0 18px; }
+  .schedule-toggle { width: 100%; padding: 14px 0; text-align: left; font-weight: 650; border: 0; background: transparent; }
+  .schedule-toggle::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 11px 2px 3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 300ms ease; }
+  .schedule-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+  .schedule-content { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 300ms ease, visibility 0s 300ms; }
+  .schedule-toggle[aria-expanded="true"] + .schedule-content { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+  .schedule-clip { min-height: 0; overflow: hidden; }
+  @media (prefers-reduced-motion: reduce) {
+    body, .schedule-content, .schedule-toggle::before { transition: none; }
+  }
+  .schedule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 0 16px; }
+  .schedule-item { display: grid; gap: 8px; align-content: start; font-weight: 650; }
+  .schedule-item img { display: block; width: 100%; height: clamp(135px, 21vw, 260px); object-fit: contain; background: #fff; border-radius: 5px; }
+  .schedule-message { padding: 18px 8px; font-size: 13px; color: var(--muted); }
+  .schedule-dialog { max-width: calc(100vw - 24px); max-height: 94vh; padding: 12px; color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
+  .schedule-dialog::backdrop { background: #152622bb; }
+  .schedule-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+  .schedule-dialog-header h2 { font-size: 17px; }
+  .schedule-dialog img { display: block; max-width: 100%; max-height: 78vh; margin: auto; object-fit: contain; }
+  @media (max-width: 650px) {
+    .schedule-grid { grid-template-columns: minmax(0, 1fr); }
+    .schedule-item img { height: clamp(160px, 46vw, 270px); }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark; color: var(--ink);
+    --ink: #e6eef5; --muted: #a9bacb; --line: #304254; --paper: #182532;
+    --grid: #334657; --closed: #465460; --staff: #493b28; --crowding: #ff8790; --cursor: #a7bacd;
+    --week-0: #93b6ff; --week-1: #c5a9f4; --week-2: #e9a5bf; --week-3: #e9b08d;
+    --week-4: #a6ca8f; --week-5: #8dcad4; --week-6: #dbbf77; --week-7: #aab6d1;
+  }
+  [data-theme="dark"][data-venue="new-gym"], [data-theme="dark"] [data-venue="new-gym"] {
+    --accent: #71d7b1; --tint: #213f38; --page: #101d20;
+  }
+  [data-theme="dark"][data-venue="pool"], [data-theme="dark"] [data-venue="pool"] {
+    --accent: #83baff; --tint: #233b56; --page: #101c2a;
+  }
+  [data-theme="dark"][data-venue="combo"], [data-theme="dark"] [data-venue="combo"] {
+    --accent: #c6a9fa; --tint: #39314f; --page: #1b1828;
+  }
+  [data-theme="dark"][data-venue="victory"], [data-theme="dark"] [data-venue="victory"] {
+    --accent: #fb9ba9; --tint: #4b2c3a; --page: #251923;
+  }
+  [data-theme="dark"] :is(button, select, input[type="date"]) { border-color: var(--line); }
+  [data-theme="dark"] button:focus-visible { outline-offset: 2px; }
+  [data-theme="dark"] #weeks {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a9bacb' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  }
+  [data-theme="dark"] .venues button { background: var(--tint); }
+  [data-theme="dark"] .venues button[aria-pressed="true"] {
+    color: #101c26; background: var(--accent); box-shadow: none;
+  }
+  [data-theme="dark"] #status[data-error="true"] { color: #ffbb9e; }
+  [data-theme="dark"] .tooltip { background: #243a4d; color: var(--ink); border: 1px solid #597184; }
+  [data-theme="dark"] .schedule-dialog { background: var(--paper); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>成大運動場館人數</h1>
+    <div class="source">
+      <button type="button" id="open-file">選擇 CSV</button>
+      <button type="button" id="reload">重新讀取</button>
+      <button type="button" id="theme-toggle" aria-label="深色模式" aria-pressed="false">
+        <svg class="theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.6 14.2A8.8 8.8 0 0 1 9.8 3.4a8.8 8.8 0 1 0 10.8 10.8Z"/>
+        </svg>
+        <svg class="theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+        </svg>
+        <span class="theme-tooltip" aria-hidden="true"><span class="theme-moon">深色模式</span><span class="theme-sun">淺色模式</span></span>
+      </button>
+      <input id="file" type="file" accept=".csv,text/csv" hidden>
+    </div>
+  </header>
+  <div class="venues" role="group" aria-label="選擇場館">
+    <button type="button" data-venue="new-gym" aria-pressed="true">健身房新館</button>
+    <button type="button" data-venue="pool" aria-pressed="false">游泳池</button>
+    <button type="button" data-venue="combo" aria-pressed="false">游泳池+健身房</button>
+    <button type="button" data-venue="victory" aria-pressed="false">勝利校區健身房</button>
+  </div>
+  <div class="dashboard">
+    <section class="card" id="daily" aria-labelledby="daily-heading">
+      <h2 class="panel-heading" id="daily-heading">單日走勢</h2>
+      <div class="filters">
+      <div class="date-row">
+        <label class="field"><input id="day" type="date" aria-label="日期"></label>
+        <button type="button" id="previous" title="上一個有紀錄的日期" aria-label="上一個有紀錄的日期">←</button>
+        <button type="button" id="next" title="下一個有紀錄的日期" aria-label="下一個有紀錄的日期">→</button>
+      </div>
+      </div>
+      <div class="chart-header">
+        <p class="selection"></p>
+        <p class="summary"></p>
+      </div>
+      <p class="empty" hidden></p>
+      <div class="plot" hidden>
+        <div class="threshold-controls" role="group" aria-label="單日圖人潮參考線">
+          <button type="button" class="threshold-toggle" aria-pressed="true">參考線</button>
+          <input class="threshold-value" type="number" min="1" step="1" inputmode="numeric" aria-label="單日圖參考人數">
+          <span aria-hidden="true">人</span>
+        </div>
+        <div class="plot-canvas">
+          <svg class="chart" role="img"></svg>
+          <div class="tooltip" aria-hidden="true" hidden></div>
+        </div>
+      </div>
+      <div class="legend"></div>
+    </section>
+    <section class="card" id="weekly" aria-labelledby="weekly-heading">
+      <h2 class="panel-heading" id="weekly-heading">同星期比較</h2>
+      <div class="filters">
+      <label class="field">
+        <select id="weeks" aria-label="週數">
+          <option value="4">最近 4 週</option>
+          <option value="8" selected>最近 8 週</option>
+          <option value="12">最近 12 週</option>
+          <option value="all">所有日期</option>
+        </select>
+      </label>
+      <div id="weekday" role="group" aria-label="星期幾"></div>
+      </div>
+      <div class="chart-header">
+        <p class="selection"><span class="selection-name"></span><span class="selection-range"></span></p>
+        <p class="summary"></p>
+      </div>
+      <p class="empty" hidden></p>
+      <div class="plot" hidden>
+        <div class="threshold-controls" role="group" aria-label="同星期圖人潮參考線">
+          <button type="button" class="threshold-toggle" aria-pressed="true">參考線</button>
+          <input class="threshold-value" type="number" min="1" step="1" inputmode="numeric" aria-label="同星期圖參考人數">
+          <span aria-hidden="true">人</span>
+        </div>
+        <div class="plot-canvas">
+          <svg class="chart" role="img"></svg>
+          <div class="tooltip" aria-hidden="true" hidden></div>
+        </div>
+      </div>
+      <div class="legend"></div>
+    </section>
+  </div>
+  <section class="card schedule">
+    <button type="button" class="schedule-toggle" id="schedule-toggle" aria-expanded="false" aria-controls="schedule-content">開放時間</button>
+    <div class="schedule-content" id="schedule-content" inert>
+      <div class="schedule-clip">
+        <div class="schedule-grid">
+          <button type="button" class="schedule-item" aria-haspopup="dialog">
+            <span>健身房新館</span>
+            <img src="./opentime/gym_schedule.jpg" alt="" loading="lazy">
+            <span class="schedule-message" hidden>找不到 gym_schedule.jpg</span>
+          </button>
+          <button type="button" class="schedule-item" aria-haspopup="dialog">
+            <span>游泳池</span>
+            <img src="./opentime/pool_schedule.jpg" alt="" loading="lazy">
+            <span class="schedule-message" hidden>找不到 pool_schedule.jpg</span>
+          </button>
+          <button type="button" class="schedule-item" aria-haspopup="dialog">
+            <span>勝利校區健身房</span>
+            <img src="./opentime/fitness_center_schedule.jpg" alt="" loading="lazy">
+            <span class="schedule-message" hidden>找不到 fitness_center_schedule.jpg</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <p class="update-note">人流資料每週更新一次</p>
+    <p id="status" role="status"></p>
+  </footer>
+</main>
+<dialog class="schedule-dialog" id="schedule-dialog" aria-labelledby="schedule-title">
+  <div class="schedule-dialog-header">
+    <h2 id="schedule-title"></h2>
+    <form method="dialog"><button type="submit" autofocus>關閉</button></form>
+  </div>
+  <img id="schedule-full" alt="">
+</dialog>
+<script>
+"use strict";
+
+const CSV_NAME = "ncku_gym_status.csv";
+const VENUES = ["健身房新館", "游泳池", "游泳池+健身房", "勝利校區健身房"];
+const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+const COLORS = ["#4c77b8", "#8263b6", "#b35c85", "#b46a46", "#61864b", "#398395", "#967218", "#657597"]
+  .map((color, index) => "var(--week-" + index + ", " + color + ")");
+const WEEKLY_LINE_OPACITY = 0.7;
+const AVERAGE_COLOR = "var(--accent)";
+const SLOT_MINUTES = 5;
+const MAX_LINE_GAP = 11;
+const CROWDING_THRESHOLD = 50;
+// 學期中開放時段，以 24 小時制表示，17.5 代表 17:30。
+const GYM_SESSIONS = { weekday: [[8, 12], [13, 17], [17.5, 22]], weekend: [[8, 12], [13, 20]] };
+const POOL_SESSIONS = { earlyWeek: [[6, 12], [17.5, 22]], lateWeek: [[6, 9], [17.5, 22]], weekend: [[6, 12], [13, 20]] };
+const VICTORY_SESSIONS = { weekday: [[8, 10], [17.5, 22]], weekend: [[9, 12], [15, 20]] };
+const byId = id => document.getElementById(id);
+const themeToggle = byId("theme-toggle");
+themeToggle.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+themeToggle.addEventListener("click", () => {
+  const root = document.documentElement;
+  const theme = root.dataset.theme === "dark" ? "light" : "dark";
+  root.dataset.theme = theme;
+  themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+  try {
+    localStorage.setItem("ncku-gym-theme", theme);
+  } catch { /* 無法儲存偏好時，本頁的切換仍可使用。 */ }
+});
+const scheduleToggle = byId("schedule-toggle");
+const scheduleContent = byId("schedule-content");
+scheduleToggle.addEventListener("click", () => {
+  const expanded = scheduleToggle.getAttribute("aria-expanded") !== "true";
+  scheduleToggle.setAttribute("aria-expanded", String(expanded));
+  scheduleContent.inert = !expanded;
+});
+const scheduleDialog = byId("schedule-dialog");
+for (const button of document.querySelectorAll(".schedule-item")) {
+  const thumbnail = button.querySelector("img");
+  const handleMissing = () => {
+    thumbnail.hidden = true;
+    button.querySelector(".schedule-message").hidden = false;
+    button.disabled = true;
+  };
+  thumbnail.addEventListener("error", handleMissing);
+  if (thumbnail.complete && !thumbnail.naturalWidth) handleMissing();
+  button.addEventListener("click", () => {
+    const venue = button.firstElementChild.textContent;
+    const image = byId("schedule-full");
+    byId("schedule-title").textContent = venue + "開放時間";
+    image.alt = venue + "開放時間表";
+    image.src = thumbnail.src;
+    scheduleDialog.showModal();
+  });
+}
+scheduleDialog.addEventListener("click", event => {
+  if (event.target !== scheduleDialog) return;
+  const bounds = scheduleDialog.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom) {
+    scheduleDialog.close();
+  }
+});
+const venueButtons = [...document.querySelectorAll(".venues button")];
+const dayInput = byId("day");
+const weekdayGroup = byId("weekday");
+const weeksInput = byId("weeks");
+const hiddenWeeklyLines = new Set();
+
+let recordsByDate = new Map();
+let dates = [];
+let requestId = 0;
+let venueIndex = 0;
+
+let selectedWeekday = 1;
+
+const weekdayButtons = WEEKDAYS.map((label, weekday) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label.slice(-1);
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(weekday === selectedWeekday));
+  button.addEventListener("click", () => {
+    selectWeekday(weekday);
+    renderWeekly(VENUES[venueIndex], venueIndex);
+  });
+  weekdayGroup.append(button);
+  return button;
+});
+
+function selectWeekday(weekday) {
+  weekdayButtons[selectedWeekday].setAttribute("aria-pressed", "false");
+  selectedWeekday = weekday;
+  weekdayButtons[weekday].setAttribute("aria-pressed", "true");
+}
+
+// 支援 UTF-8 BOM、引號及 CRLF，保留空白的人數欄供後續判斷。
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (quoted) {
+      if (char === '"' && text[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        field += char;
+      }
+    } else if (char === '"' && field === "") {
+      quoted = true;
+    } else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\r" || char === "\n") {
+      if (char === "\r" && text[index + 1] === "\n") index++;
+      rows.push([...row, field]);
+      row = [];
+      field = "";
+    } else {
+      field += char;
+    }
+  }
+  if (quoted || row.length || field) rows.push([...row, field]);
+  return rows;
+}
+
+// CSV 時間本來就是台灣時間。用日期部分判斷星期，避免受瀏覽器所在時區影響。
+function weekdayOf(day) {
+  return new Date(day + "T00:00:00Z").getUTCDay();
+}
+
+function parseRecords(text) {
+  const [header = [], ...rows] = parseCsv(text.replace(/^\uFEFF/, ""));
+  const columns = header.map(cell => cell.trim());
+  const timeColumn = columns.indexOf("時間");
+  const venueColumns = VENUES.map(name => columns.indexOf(name));
+  if (timeColumn < 0 || venueColumns.includes(-1)) {
+    throw new Error("CSV 欄位需要「時間」和四個場館名稱。");
+  }
+
+  const data = new Map();
+  let rowCount = 0;
+  let skipped = 0;
+  for (const row of rows) {
+    if (row.every(cell => !cell.trim())) continue;
+    const timestamp = row[timeColumn]?.trim() ?? "";
+    const match = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(timestamp);
+    const counts = venueColumns.map(index => {
+      const value = row[index]?.trim() ?? "";
+      return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+    });
+    if (!match || counts.every(value => value === null)) {
+      skipped++;
+      continue;
+    }
+    const [, day, hour, minute, second = "00"] = match;
+    const date = new Date(day + "T00:00:00Z");
+    if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== day) {
+      skipped++;
+      continue;
+    }
+    const time = Number(hour) * 60 + Number(minute) + Number(second) / 60;
+    if (!data.has(day)) data.set(day, new Map());
+    // 同一秒重複寫入時取最後一筆，避免重複計入。
+    data.get(day).set(time, counts);
+    rowCount++;
+  }
+  for (const [day, samples] of data) {
+    data.set(day, [...samples].sort((a, b) => a[0] - b[0]));
+  }
+  return { data, rowCount, skipped };
+}
+
+function setStatus(message, error = false) {
+  byId("status").textContent = message;
+  byId("status").dataset.error = String(error);
+}
+
+async function loadCsv(file) {
+  const id = ++requestId;
+  setStatus("正在讀取 CSV…");
+  try {
+    let text;
+    if (file) {
+      text = await file.text();
+    } else {
+      const response = await fetch("./" + CSV_NAME, { cache: "no-store" });
+      if (!response.ok) throw new Error("找不到同資料夾的 " + CSV_NAME + "（HTTP " + response.status + "）。");
+      text = await response.text();
+    }
+    if (id !== requestId) return;
+    const result = parseRecords(text);
+    const firstLoad = !dates.length;
+    recordsByDate = result.data;
+    dates = [...recordsByDate.keys()].sort();
+    dayInput.min = dates[0] ?? "";
+    dayInput.max = dates.at(-1) ?? "";
+    const latest = dates.at(-1);
+    if (latest && (!dayInput.value || dayInput.value < dates[0] || dayInput.value > latest)) {
+      dayInput.value = latest;
+    }
+    if (firstLoad && latest) selectWeekday(weekdayOf(latest));
+    setStatus(result.skipped ? "已略過 " + result.skipped + " 筆格式不完整的資料。" : "");
+    render();
+  } catch (error) {
+    if (id !== requestId) return;
+    const detail = location.protocol === "file:" && !file
+      ? "直接開啟 HTML 時，請按「選擇 CSV」並選取 " + CSV_NAME + "。"
+      : error.message + " 也可按「選擇 CSV」手動載入。";
+    setStatus(detail + (dates.length ? " 畫面仍顯示上次讀取的資料。" : ""), true);
+    render();
+  }
+}
+
+function pointsFor(day, venueIndex) {
+  const points = (recordsByDate.get(day) ?? [])
+    .filter(([, counts]) => counts[venueIndex] !== null)
+    .map(([time, counts]) => ({ time, value: counts[venueIndex] }));
+  const hours = gymAxisHours(weekdayOf(day));
+  return points
+    .filter(point => point.time >= hours.start && Math.floor(point.time) <= hours.end)
+    .map(point => ({ ...point, time: Math.min(point.time, hours.end) }));
+}
+
+function gymAxisHours(weekday) {
+  const weekend = weekday === 0 || weekday === 6;
+  return { start: 8 * 60, end: (weekend ? 20 : 22) * 60 };
+}
+
+function chartHours(venue, weekday) {
+  const hours = gymAxisHours(weekday);
+  const weekend = weekday === 0 || weekday === 6;
+  const period = weekend ? "weekend" : "weekday";
+  const gym = GYM_SESSIONS[period];
+  const pool = POOL_SESSIONS[weekend ? "weekend" : weekday <= 2 ? "earlyWeek" : "lateWeek"];
+  const combined = gym.flatMap(([gymStart, gymEnd]) => pool
+    .map(([poolStart, poolEnd]) => [Math.max(gymStart, poolStart), Math.min(gymEnd, poolEnd)])
+    .filter(([start, end]) => start < end));
+  const sessions = {
+    "健身房新館": gym,
+    "游泳池": pool,
+    "游泳池+健身房": combined,
+    "勝利校區健身房": VICTORY_SESSIONS[period]
+  };
+  // 從共用時間軸扣掉該場館的開放時段，留下休館區間。
+  const bands = [];
+  const closedLabel = venue === "游泳池+健身房" ? "未同時開放" : "休館";
+  let cursor = hours.start;
+  for (const [opens, closes] of sessions[venue]) {
+    const start = Math.max(hours.start, opens * 60);
+    const end = Math.min(hours.end, closes * 60);
+    if (end <= start) continue;
+    if (cursor < start) bands.push({ start: cursor, end: start, label: closedLabel, fill: "var(--closed, #e8edef)" });
+    cursor = end;
+  }
+  if (cursor < hours.end) bands.push({ start: cursor, end: hours.end, label: closedLabel, fill: "var(--closed, #e8edef)" });
+  if (venue === "勝利校區健身房" && weekday === 2) {
+    bands.push({ start: 17.5 * 60, end: 19.5 * 60, label: "教職員限定", fill: "var(--staff, #f8ecd4)" });
+  }
+  return { ...hours, bands };
+}
+
+function bucketDay(points) {
+  const slots = new Map();
+  for (const { time, value } of points) {
+    const slot = Math.floor(time / SLOT_MINUTES) * SLOT_MINUTES;
+    const stats = slots.get(slot) ?? { sum: 0, count: 0 };
+    stats.sum += value;
+    stats.count++;
+    slots.set(slot, stats);
+  }
+  return [...slots].map(([time, stats]) => ({ time, value: stats.sum / stats.count }));
+}
+
+function meanAcrossDates(series) {
+  const slots = new Map();
+  for (const line of series) {
+    for (const point of line.points) {
+      const stats = slots.get(point.time) ?? { sum: 0, count: 0 };
+      stats.sum += point.value;
+      stats.count++;
+      slots.set(point.time, stats);
+    }
+  }
+  return [...slots].sort((a, b) => a[0] - b[0]).map(([time, stats]) => ({
+    time, value: stats.sum / stats.count, count: stats.count
+  }));
+}
+
+function clock(time) {
+  const minute = Math.floor(time);
+  const pad = value => String(value).padStart(2, "0");
+  return pad(Math.floor(minute / 60)) + ":" + pad(minute % 60);
+}
+
+function formatValue(value) {
+  return Number(value.toFixed(1)).toString();
+}
+
+function createPlot(panel) {
+  const chart = panel.querySelector(".chart");
+  const plot = panel.querySelector(".plot");
+  const canvas = panel.querySelector(".plot-canvas");
+  const tooltip = panel.querySelector(".tooltip");
+  const legend = panel.querySelector(".legend");
+  const thresholdToggle = panel.querySelector(".threshold-toggle");
+  const thresholdInput = panel.querySelector(".threshold-value");
+  let hoverChart = null;
+  let redraw;
+  thresholdInput.value = String(CROWDING_THRESHOLD);
+  thresholdInput.addEventListener("input", () => redraw?.());
+  thresholdToggle.addEventListener("click", () => {
+    const enabled = thresholdToggle.getAttribute("aria-pressed") === "true";
+    thresholdToggle.setAttribute("aria-pressed", String(!enabled));
+    redraw?.();
+  });
+
+  function showEmpty(message) {
+    hoverChart = null;
+    tooltip.hidden = true;
+    plot.hidden = true;
+    panel.querySelector(".legend").replaceChildren();
+    panel.querySelector(".empty").textContent = message;
+    panel.querySelector(".empty").hidden = false;
+  }
+
+  function drawChart(series, weekly, hours) {
+    const byTime = new Map();
+    let highest = 0;
+    let visiblePeak = 0;
+    for (const line of series) {
+      for (const point of line.points) {
+        highest = Math.max(highest, point.value);
+        if (!weekly || !hiddenWeeklyLines.has(line.label)) {
+          visiblePeak = Math.max(visiblePeak, point.value);
+          if (!byTime.has(point.time)) byTime.set(point.time, []);
+          byTime.get(point.time).push({ label: line.label, ...point });
+        }
+      }
+    }
+    panel.querySelector(".empty").hidden = true;
+    plot.hidden = false;
+    tooltip.hidden = true;
+    const width = Math.max(1, plot.clientWidth);
+    const height = width < 600 ? 291 : 377;
+    const left = 49;
+    const right = width - 19;
+    const top = 23;
+    const bottom = height - 24;
+
+    const tickSteps = width < 600 ? [15, 30, 60, 120, 180, 240, 360] : [5, 15, 30, 60, 120, 180, 240, 360];
+    const maxTicks = Math.max(3, Math.floor((right - left) / 67));
+    const { start: minX, end: maxX } = hours;
+    const span = maxX - minX;
+    const xStep = tickSteps.find(step => span / step <= maxTicks - 1) ?? 360;
+    const roughYStep = Math.max(1, highest / 5);
+    const magnitude = 10 ** Math.floor(Math.log10(roughYStep));
+    // const yStep = [1, 2, 5, 10].map(value => value * magnitude).find(value => value >= roughYStep);
+    const yStep = [1, 2, 3, 4, 5, 10].map(value => value * magnitude).find(value => value >= roughYStep);
+    const maxY = Math.max(yStep, Math.ceil(highest / yStep) * yStep);
+    const x = time => left + (time - minX) / (maxX - minX) * (right - left);
+    const y = value => bottom - value / maxY * (bottom - top);
+    const bands = hours.bands.map(band => ({
+      ...band,
+      left: x(band.start),
+      width: x(band.end) - x(band.start),
+      description: clock(band.start) + "–" + clock(band.end) + " " + band.label
+    }));
+
+    const elements = [
+      ...bands.map(band => '<rect x="' + band.left + '" y="' + top + '" width="' + band.width +
+        '" height="' + (bottom - top) + '" fill="' + band.fill + '" aria-hidden="true"><title>' +
+        band.description + '</title></rect>'),
+      '<text x="0" y="15">人數</text>',
+      // '<text x="' + right + '" y="' + (height - 2) + '" text-anchor="end">台灣時間</text>'
+    ];
+    for (let value = 0; value <= maxY; value += yStep) {
+      elements.push('<path d="M' + left + ',' + y(value) + 'H' + right + '" stroke="var(--grid, #dae5df)"/>');
+      elements.push('<text x="' + (left - 7) + '" y="' + (y(value) + 4) + '" text-anchor="end">' + value + '</text>');
+    }
+    const ticks = [];
+    for (let time = minX; time <= maxX; time += xStep) {
+      if (time !== minX && x(maxX) - x(time) < 38) break;
+      ticks.push(time);
+    }
+    ticks.push(maxX);
+    for (const time of ticks) {
+      elements.push('<text x="' + x(time) + '" y="' + (bottom + 18) + '" text-anchor="middle">' + clock(time) + '</text>');
+    }
+
+    const threshold = thresholdInput.valueAsNumber;
+    const showThreshold = thresholdToggle.getAttribute("aria-pressed") === "true" &&
+      Number.isSafeInteger(threshold) && threshold > 0 && threshold <= visiblePeak;
+    const thresholdY = y(threshold);
+    const thresholdLabel = threshold + " 人 · 人潮偏多";
+    if (showThreshold) {
+      elements.push('<line x1="' + left + '" x2="' + right + '" y1="' + thresholdY +
+        '" y2="' + thresholdY + '" stroke="var(--crowding, #b91c1c)" stroke-width="1.5" stroke-dasharray="6 4" aria-hidden="true"/>');
+    }
+
+    // 每條線各自判斷缺口，避免把休息時段或漏抓區間連起來。
+    for (const line of series) {
+      if (weekly && hiddenWeeklyLines.has(line.label)) continue;
+      const opacity = weekly && !line.mean ? WEEKLY_LINE_OPACITY : 1;
+      const gap = weekly ? SLOT_MINUTES : MAX_LINE_GAP;
+      let path = "";
+      line.points.forEach((point, index) => {
+        const previous = line.points[index - 1];
+        const next = line.points[index + 1];
+        const connected = previous && point.time - previous.time <= gap;
+        path += (connected ? "L" : "M") + x(point.time).toFixed(2) + "," + y(point.value).toFixed(2);
+        if (!connected && (!next || next.time - point.time > gap)) {
+          elements.push('<circle cx="' + x(point.time) + '" cy="' + y(point.value) +
+            '" r="3" fill="' + line.color + '" opacity="' + opacity + '"/>');
+        }
+      });
+      elements.push('<path d="' + path + '" fill="none" stroke="' + line.color +
+        '" stroke-width="' + (line.mean ? 2.8 : (weekly ? 1.6 : 2.6)) +
+        '" stroke-linecap="round" stroke-linejoin="round" opacity="' + opacity + '"/>');
+    }
+    for (const band of bands) {
+      const label = band.width >= 128 ? band.description : band.label;
+      elements.push('<text x="' + (band.left + band.width / 2) + '" y="' + (top - 6) +
+        '" text-anchor="middle" aria-hidden="true"><title>' + band.description + '</title>' + label + '</text>');
+    }
+    if (showThreshold) {
+      const labelY = thresholdY - top < 16 ? thresholdY + 15 : thresholdY - 6;
+      elements.push('<text class="crowding-label" x="' + (right - 4) + '" y="' + labelY +
+        '" text-anchor="end" aria-hidden="true">' + thresholdLabel + '</text>');
+    }
+    elements.push('<line class="cursor" y1="' + top + '" y2="' + bottom +
+      '" stroke="var(--cursor, #526c63)" stroke-dasharray="3 4" visibility="hidden"/>');
+    chart.setAttribute("viewBox", "0 0 " + width + " " + height);
+    chart.setAttribute("aria-label", [panel.querySelector(".selection").textContent + "折線圖",
+      showThreshold ? thresholdLabel : "", ...bands.map(band => band.description)].filter(Boolean).join("，"));
+    chart.innerHTML = elements.join("");
+    hoverChart = byTime.size
+      ? { x, left, right, byTime, times: [...byTime.keys()].sort((a, b) => a - b) }
+      : null;
+  }
+
+  function renderSeries(series, weekly, hours) {
+    redraw = () => drawChart(series, weekly, hours);
+    redraw();
+    const items = series.map(line => {
+      const item = document.createElement(weekly ? "button" : "span");
+      item.className = "legend-item";
+      if (weekly) {
+        item.type = "button";
+        item.classList.toggle("is-average", Boolean(line.mean));
+        item.setAttribute("aria-pressed", String(!hiddenWeeklyLines.has(line.label)));
+        item.addEventListener("click", () => {
+          if (!hiddenWeeklyLines.delete(line.label)) hiddenWeeklyLines.add(line.label);
+          item.setAttribute("aria-pressed", String(!hiddenWeeklyLines.has(line.label)));
+          drawChart(series, weekly, hours);
+        });
+      }
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.style.backgroundColor = line.color;
+      if (weekly && !line.mean) swatch.style.opacity = WEEKLY_LINE_OPACITY;
+      item.append(swatch, line.label);
+      return item;
+    });
+    legend.replaceChildren(...items);
+  }
+
+  chart.addEventListener("pointermove", event => {
+    if (!hoverChart) return;
+    const { x, left, right, byTime, times } = hoverChart;
+    const bounds = chart.getBoundingClientRect();
+    const position = event.clientX - bounds.left;
+    if (position < left - 10 || position > right + 10) return hideCursor();
+
+    let low = 0;
+    let high = times.length - 1;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (x(times[middle]) < position) low = middle + 1;
+      else high = middle;
+    }
+    const closest = low > 0 && Math.abs(x(times[low - 1]) - position) < Math.abs(x(times[low]) - position)
+      ? times[low - 1] : times[low];
+    const positionX = x(closest);
+    if (Math.abs(positionX - position) > 20) return hideCursor();
+    const cursor = chart.querySelector(".cursor");
+    cursor.setAttribute("x1", positionX);
+    cursor.setAttribute("x2", positionX);
+    cursor.setAttribute("visibility", "visible");
+
+    const items = [...byTime.get(closest)].sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+    const visibleItems = items.slice(0, 10);
+    const labels = visibleItems.map(item => {
+      const people = formatValue(item.value) + " 人";
+      return item.count ? people + "（" + item.count + " 週）" : item.label + "  " + people;
+    });
+    if (items.length > visibleItems.length) labels.push("另有 " + (items.length - visibleItems.length) + " 天");
+    tooltip.textContent = clock(closest) + "\n" + labels.join("\n");
+    tooltip.hidden = false;
+    tooltip.style.left = Math.max(0, Math.min(positionX + 10, canvas.clientWidth - tooltip.offsetWidth)) + "px";
+    tooltip.style.top = Math.max(0, Math.min(event.clientY - bounds.top - 14, canvas.clientHeight - tooltip.offsetHeight)) + "px";
+  });
+
+  function hideCursor() {
+    tooltip.hidden = true;
+    chart.querySelector(".cursor")?.setAttribute("visibility", "hidden");
+  }
+
+  chart.addEventListener("pointerleave", hideCursor);
+  chart.addEventListener("pointercancel", hideCursor);
+  return { renderSeries, showEmpty };
+}
+
+const dailyPanel = byId("daily");
+const weeklyPanel = byId("weekly");
+const dailyPlot = createPlot(dailyPanel);
+const weeklyPlot = createPlot(weeklyPanel);
+
+function formatPeaks(points) {
+  const peaks = [...points].sort((a, b) => b.value - a.value || a.time - b.time).slice(0, 3);
+  return peaks.map(point => formatValue(point.value) + "人 (" + clock(point.time) + ")").join("｜");
+}
+
+function renderDaily(venue, venueIndex) {
+  const day = dayInput.value;
+  byId("previous").disabled = !day || !dates.some(date => date < day);
+  byId("next").disabled = !day || !dates.some(date => date > day);
+  const summary = dailyPanel.querySelector(".summary");
+  dailyPanel.querySelector(".selection").textContent = day ? day + " " + WEEKDAYS[weekdayOf(day)] + " - " + venue : venue;
+  summary.textContent = "";
+
+  if (!dates.length) return dailyPlot.showEmpty("載入有資料的 CSV 後，就能從日曆選擇日期。");
+  if (!day) return dailyPlot.showEmpty("請從日曆選擇日期。");
+  const points = pointsFor(day, venueIndex);
+  if (!points.length) return dailyPlot.showEmpty("這一天沒有此場館的人數紀錄。");
+  // summary.textContent = "Peak times - " + formatPeaks(points);
+  summary.textContent = "尖峰時段 - " + formatPeaks(points);
+  dailyPlot.renderSeries([{ label: venue, color: AVERAGE_COLOR, points }], false,
+    chartHours(venue, weekdayOf(day)));
+}
+
+function renderWeekly(venue, venueIndex) {
+  const weekday = selectedWeekday;
+  const summary = weeklyPanel.querySelector(".summary");
+  const range = weeklyPanel.querySelector(".selection-range");
+  weeklyPanel.querySelector(".selection-name").textContent = WEEKDAYS[weekday] + " - " + venue;
+  summary.textContent = "";
+  range.textContent = "";
+
+  if (!dates.length) return weeklyPlot.showEmpty("載入 CSV 後，就能比較不同週的同一天。");
+  const matching = dates.filter(date => weekdayOf(date) === weekday && pointsFor(date, venueIndex).length);
+  const selected = weeksInput.value === "all" ? matching : matching.slice(-Number(weeksInput.value));
+  if (!selected.length) return weeklyPlot.showEmpty("這個場館目前沒有" + WEEKDAYS[weekday] + "的紀錄。");
+
+  const weeklySeries = selected.map((date, index) => ({
+    label: date, color: COLORS[index % COLORS.length], points: bucketDay(pointsFor(date, venueIndex))
+  }));
+  const mean = meanAcrossDates(weeklySeries);
+  const dateRange = selected.length === 1 ? selected[0] : selected[0] + " ～ " + selected.at(-1);
+  range.textContent = "  " + selected.length + "週 " + dateRange;
+  // summary.textContent = "Peak times - " + formatPeaks(mean);
+  summary.textContent = "尖峰時段 - " + formatPeaks(mean);
+  weeklyPlot.renderSeries([...weeklySeries, {
+    label: "跨週平均", color: AVERAGE_COLOR, points: mean, mean: true
+  }], true, chartHours(venue, weekday));
+}
+
+function render() {
+  const venue = VENUES[venueIndex];
+  renderDaily(venue, venueIndex);
+  renderWeekly(venue, venueIndex);
+}
+
+byId("previous").addEventListener("click", () => {
+  const previous = dates.findLast(date => date < dayInput.value);
+  if (previous) dayInput.value = previous;
+  render();
+});
+byId("next").addEventListener("click", () => {
+  const next = dates.find(date => date > dayInput.value);
+  if (next) dayInput.value = next;
+  render();
+});
+venueButtons.forEach((button, index) => {
+  button.addEventListener("click", () => {
+    venueButtons[venueIndex].setAttribute("aria-pressed", "false");
+    venueIndex = index;
+    document.documentElement.dataset.venue = button.dataset.venue;
+    button.setAttribute("aria-pressed", "true");
+    render();
+  });
+});
+for (const control of [dayInput, weeksInput]) {
+  control.addEventListener("change", render);
+}
+byId("open-file").addEventListener("click", () => byId("file").click());
+byId("file").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (file) loadCsv(file);
+  event.target.value = "";
+});
+byId("reload").addEventListener("click", () => {
+  if (location.protocol === "file:") byId("file").click();
+  else loadCsv();
+});
+window.addEventListener("resize", render);
+
+render();
+if (location.protocol === "file:") {
+  setStatus("請選擇 " + CSV_NAME + "。");
+} else {
+  loadCsv();
+}
+</script>
+</body>
+</html>
