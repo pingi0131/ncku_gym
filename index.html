@@ -69,19 +69,19 @@
     background: linear-gradient(125deg, color-mix(in srgb, var(--accent) 95%, white), color-mix(in srgb, color-mix(in srgb, var(--accent) 64%, var(--accent-end)) 95%, white));
     box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 19%, transparent);
   }
-  .dashboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .dashboard { --chart-controls-inset: 19px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .panel-heading { margin: 0 0 10px; display: flex; align-items: center; gap: 9px; }
   .panel-heading::before { content: ""; width: 4px; height: 19px; border-radius: 4px; background: var(--accent); }
   .selection { font-weight: 650; font-size: 16px; }
   @media (max-width: 850px) { .dashboard { grid-template-columns: minmax(0, 1fr); } }
   @media (min-width: 851px) {
     .dashboard { align-items: stretch; row-gap: 0; }
-    .dashboard > .card { display: grid; grid-row: span 5; grid-template-rows: subgrid; }
+    .dashboard > .card { display: grid; grid-row: span 6; grid-template-rows: subgrid; }
     .dashboard .panel-heading { grid-row: 1; }
     .dashboard .filters { grid-row: 2; }
-    .dashboard .chart-header { grid-row: 3; }
-    .dashboard :is(.plot, .empty) { grid-row: 4; grid-column: 1; align-self: start; }
-    .dashboard .legend { grid-row: 5; align-self: start; }
+    .dashboard .chart-header { display: grid; grid-row: 3 / span 2; grid-template-rows: subgrid; }
+    .dashboard :is(.plot, .empty) { grid-row: 5; grid-column: 1; align-self: start; }
+    .dashboard .legend { grid-row: 6; align-self: start; }
   }
   .update-note { font-size: 12px; color: var(--muted); margin: 14px 2px 0; }
   #status:empty { margin: 0; }
@@ -102,6 +102,10 @@
     background-position: right 10px center;
     background-size: 16px 16px;
   }
+  #weekly-demo { white-space: nowrap; font-size: 13px; }
+  #weekly-demo[aria-pressed="true"] {
+    color: var(--accent); border-color: var(--accent); background: var(--tint);
+  }
   #weekday {
     display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;
     flex: 1 1 260px; max-width: 320px; min-width: 0;
@@ -111,12 +115,62 @@
     color: var(--accent); border-color: var(--accent); background: var(--tint); font-weight: 700;
   }
   .chart-header { margin: 20px 0 12px; }
-  .summary { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: 8px; }
+  .selection-row {
+    display: flex; align-items: start; justify-content: space-between; gap: 8px;
+    padding-inline-end: var(--chart-controls-inset); min-height: 30px;
+  }
+  .selection-row .selection { min-width: 0; line-height: 1.4; padding-block: 4px; }
+  .line-settings-toggle {
+    flex: none; min-height: 30px; padding: 3px 9px; border-radius: 7px;
+    font-size: 13px; color: var(--muted);
+  }
+  .summary { color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .peak-summary-row { display: flex; align-items: start; flex-wrap: wrap; gap: 5px 10px; margin-top: 8px; }
+  .peak-summary-row .summary { padding-block: 4px; }
+  .line-settings-dialog {
+    width: min(460px, calc(100% - 24px)); max-height: min(80vh, 620px);
+    border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    color: var(--ink); background: var(--paper);
+  }
+  .line-settings-dialog::backdrop { background: #15262288; }
+  .line-settings-dialog h2 { font-size: 18px; }
+  .line-settings-header, .line-settings-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .line-settings-dialog button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
+  .line-settings-list { margin-block: 10px; }
+  .line-settings-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(78px, .9fr) 3ch;
+    align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px;
+  }
+  .line-settings-row label { display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+  .line-settings-row input[type="color"] { width: 36px; height: 28px; padding: 2px; cursor: pointer; }
+  .line-settings-row input[type="range"] { width: 100%; min-width: 0; }
+  .line-settings-row input { accent-color: var(--accent); }
+  .line-settings-row output { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .peak-periods {
+    display: inline-flex; align-items: center; flex: none; gap: 4px;
+    margin-inline: auto var(--chart-controls-inset);
+    color: var(--muted); font-size: 13px;
+  }
+  .peak-period-highlight {
+    fill: #f59e0b; fill-opacity: .14;
+    stroke: #b45309; stroke-opacity: .85; stroke-width: 1;
+    pointer-events: none;
+  }
+  [data-theme="dark"] .peak-period-highlight { fill: #fbbf24; stroke: #fbbf24; }
+  .peak-periods button {
+    min-height: 28px; line-height: 20px; padding: 2px 7px; border-radius: 7px;
+    color: var(--muted); font-size: 12px;
+  }
+  .peak-periods button[aria-pressed="true"] {
+    color: var(--accent); border-color: var(--accent); background: var(--tint); font-weight: 700;
+  }
   .selection-range { font-size: 13px; font-weight: 400; color: var(--muted); }
   .plot-canvas { position: relative; }
   .threshold-controls {
     display: flex; justify-content: flex-end; align-items: center;
-    gap: 6px; margin: 0 19px 6px 0; font-size: 13px; color: var(--muted);
+    gap: 6px; margin: 0 0 6px; margin-inline-end: var(--chart-controls-inset); font-size: 13px; color: var(--muted);
   }
   .threshold-toggle, .threshold-value {
     min-height: 30px; border: 1px solid var(--line); border-radius: 7px;
@@ -144,10 +198,14 @@
     min-height: 28px; padding: 3px 0; border: 0; background: transparent;
   }
   #weekly button.legend-item[aria-pressed="true"]:hover { text-decoration: underline; }
-  button.legend-item[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
+  .legend-item:is([aria-pressed="false"], [data-hidden="true"]) { opacity: .55; text-decoration: line-through; }
   button.legend-item.is-average { font-weight: 700; }
   button.legend-item.is-average[aria-pressed="true"] { color: var(--accent); }
-  .swatch { width: 18px; height: 3px; border-radius: 3px; }
+  #weekly .legend-item.is-highlighted .swatch { opacity: 1; height: 4px; }
+  #weekly .chart .is-highlighted { opacity: 0.9; filter: brightness(1); }
+  #weekly .chart .is-highlighted path { stroke-width: max(4px, calc(var(--line-width) + .5px)); }
+  #weekly .chart .is-highlighted circle { r: 4; }
+  .swatch { width: 18px; height: 3px; border-radius: 3px; opacity: var(--swatch-opacity, 1); }
   .empty { padding: 64px 8px; min-height: 220px; text-align: center; color: var(--muted); }
   @media (max-width: 650px) {
     .venues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -184,8 +242,6 @@
     color-scheme: dark; color: var(--ink);
     --ink: #e6eef5; --muted: #a9bacb; --line: #304254; --paper: #182532;
     --grid: #334657; --closed: #465460; --staff: #493b28; --crowding: #ff8790; --cursor: #a7bacd;
-    --week-0: #93b6ff; --week-1: #c5a9f4; --week-2: #e9a5bf; --week-3: #e9b08d;
-    --week-4: #a6ca8f; --week-5: #8dcad4; --week-6: #dbbf77; --week-7: #aab6d1;
   }
   [data-theme="dark"][data-venue="new-gym"], [data-theme="dark"] [data-venue="new-gym"] {
     --accent: #71d7b1; --tint: #213f38; --page: #101d20;
@@ -250,8 +306,11 @@
       </div>
       </div>
       <div class="chart-header">
-        <p class="selection"></p>
-        <p class="summary"></p>
+        <div class="selection-row">
+          <p class="selection"></p>
+          <button class="line-settings-toggle" type="button" aria-haspopup="dialog" aria-label="單日走勢線條設定" disabled hidden>設定</button>
+        </div>
+        <div class="peak-summary-row"><p class="summary"></p></div>
       </div>
       <p class="empty" hidden></p>
       <div class="plot" hidden>
@@ -278,11 +337,24 @@
           <option value="all">所有日期</option>
         </select>
       </label>
+      <!-- <button type="button" id="weekly-demo" aria-pressed="false" aria-controls="weekly-chart">範例 9 週</button> -->
+      <button type="button" id="weekly-demo" aria-pressed="false" aria-controls="weekly-chart" hidden>範例 9 週</button>
       <div id="weekday" role="group" aria-label="星期幾"></div>
       </div>
       <div class="chart-header">
-        <p class="selection"><span class="selection-name"></span><span class="selection-range"></span></p>
-        <p class="summary"></p>
+        <div class="selection-row">
+          <p class="selection"><span class="selection-name"></span><span class="selection-range"></span></p>
+          <button class="line-settings-toggle" type="button" aria-haspopup="dialog" aria-label="同星期比較線條設定" disabled hidden>設定</button>
+        </div>
+        <div class="peak-summary-row">
+          <p class="summary" aria-live="polite"></p>
+          <div class="peak-periods" role="group" aria-labelledby="peak-period-label" hidden>
+            <span id="peak-period-label">時段篩選：</span>
+            <button type="button" data-start="0" data-end="720" aria-pressed="false" title="00:00–11:59">早上</button>
+            <button type="button" data-start="720" data-end="1020" aria-pressed="false" title="12:00–16:59">下午</button>
+            <button type="button" data-start="1020" data-end="1440" aria-pressed="false" title="17:00–23:59">晚上</button>
+          </div>
+        </div>
       </div>
       <p class="empty" hidden></p>
       <div class="plot" hidden>
@@ -292,7 +364,7 @@
           <span aria-hidden="true">人</span>
         </div>
         <div class="plot-canvas">
-          <svg class="chart" role="img"></svg>
+          <svg class="chart" id="weekly-chart" role="img"></svg>
           <div class="tooltip" aria-hidden="true" hidden></div>
         </div>
       </div>
@@ -324,7 +396,7 @@
     </div>
   </section>
   <footer>
-    <p class="update-note">人流資料每週更新一次</p>
+    <p class="update-note">人流資料每週更新一次<span id="data-updated"></span></p>
     <p id="status" role="status"></p>
   </footer>
 </main>
@@ -335,15 +407,24 @@
   </div>
   <img id="schedule-full" alt="">
 </dialog>
+<dialog class="line-settings-dialog" id="line-settings-dialog" aria-labelledby="line-settings-title">
+  <div class="line-settings-header">
+    <h2 id="line-settings-title"></h2>
+    <form method="dialog"><button type="submit" autofocus>關閉</button></form>
+  </div>
+  <div class="line-settings-list" id="line-settings-list"></div>
+  <div class="line-settings-footer">
+    <button type="button" id="line-settings-reset">還原顏色與粗細</button>
+  </div>
+</dialog>
 <script>
 "use strict";
 
 const CSV_NAME = "ncku_gym_status.csv";
 const VENUES = ["健身房新館", "游泳池", "游泳池+健身房", "勝利校區健身房"];
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-const COLORS = ["#4c77b8", "#8263b6", "#b35c85", "#b46a46", "#61864b", "#398395", "#967218", "#657597"]
-  .map((color, index) => "var(--week-" + index + ", " + color + ")");
-const WEEKLY_LINE_OPACITY = 0.7;
+const COLORS = ["#E98597", "#6EABCF", "#F4D66D", "#A575B7", "#788BE0", "#79B75D", "#DCA83E", "#526CAC", "#9098A6"];
+const WEEKLY_LINE_OPACITY = 0.9;
 const AVERAGE_COLOR = "var(--accent)";
 const SLOT_MINUTES = 5;
 const MAX_LINE_GAP = 11;
@@ -402,7 +483,34 @@ const venueButtons = [...document.querySelectorAll(".venues button")];
 const dayInput = byId("day");
 const weekdayGroup = byId("weekday");
 const weeksInput = byId("weeks");
-const hiddenWeeklyLines = new Set();
+const weeklyDemoToggle = byId("weekly-demo");
+const demoCode = /^(?:9w|w9)$/i;
+const queryKeys = [...new URLSearchParams(location.search).keys()];
+const hash = location.hash.slice(1);
+
+weeklyDemoToggle.hidden =
+  !queryKeys.some(key => demoCode.test(key)) && !demoCode.test(hash);
+const lineSettingsDialog = byId("line-settings-dialog");
+const lineSettingsList = byId("line-settings-list");
+const lineSettingsReset = byId("line-settings-reset");
+const LINE_STYLES_KEY = "ncku-gym-line-styles";
+const MIN_LINE_WIDTH = .5;
+const MAX_LINE_WIDTH = 8;
+let savedLineStyles = Object.create(null);
+try {
+  Object.assign(savedLineStyles, JSON.parse(localStorage.getItem(LINE_STYLES_KEY) ?? "{}"));
+} catch { /* 無法讀取偏好時使用預設線條。 */ }
+
+function saveLineStyles() {
+  try {
+    localStorage.setItem(LINE_STYLES_KEY, JSON.stringify(savedLineStyles));
+  } catch { /* 無法儲存時仍可調整本次開啟的畫面。 */ }
+}
+
+const updateTimeFormat = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+});
 
 let recordsByDate = new Map();
 let dates = [];
@@ -410,6 +518,7 @@ let requestId = 0;
 let venueIndex = 0;
 
 let selectedWeekday = 1;
+let showWeeklyDemo = false;
 
 const weekdayButtons = WEEKDAYS.map((label, weekday) => {
   const button = document.createElement("button");
@@ -523,12 +632,15 @@ async function loadCsv(file) {
   setStatus("正在讀取 CSV…");
   try {
     let text;
+    let modifiedAt;
     if (file) {
       text = await file.text();
+      modifiedAt = file.lastModified;
     } else {
       const response = await fetch("./" + CSV_NAME, { cache: "no-store" });
       if (!response.ok) throw new Error("找不到同資料夾的 " + CSV_NAME + "（HTTP " + response.status + "）。");
       text = await response.text();
+      modifiedAt = Date.parse(response.headers.get("Last-Modified") ?? "");
     }
     if (id !== requestId) return;
     const result = parseRecords(text);
@@ -538,6 +650,10 @@ async function loadCsv(file) {
     dayInput.min = dates[0] ?? "";
     dayInput.max = dates.at(-1) ?? "";
     const latest = dates.at(-1);
+    const lastSample = recordsByDate.get(latest)?.at(-1);
+    byId("data-updated").textContent = Number.isFinite(modifiedAt) && modifiedAt > 0
+      ? " · 上次更新 " + updateTimeFormat.format(modifiedAt) + "（臺灣時間）"
+      : lastSample ? " · 最新紀錄 " + latest + " " + clock(lastSample[0]) : "";
     if (latest && (!dayInput.value || dayInput.value < dates[0] || dayInput.value > latest)) {
       dayInput.value = latest;
     }
@@ -586,6 +702,7 @@ function chartHours(venue, weekday) {
   };
   // 從共用時間軸扣掉該場館的開放時段，留下休館區間。
   const bands = [];
+  const openSessions = [];
   const closedLabel = venue === "游泳池+健身房" ? "未同時開放" : "休館";
   let cursor = hours.start;
   for (const [opens, closes] of sessions[venue]) {
@@ -593,13 +710,14 @@ function chartHours(venue, weekday) {
     const end = Math.min(hours.end, closes * 60);
     if (end <= start) continue;
     if (cursor < start) bands.push({ start: cursor, end: start, label: closedLabel, fill: "var(--closed, #e8edef)" });
+    openSessions.push({ start, end });
     cursor = end;
   }
   if (cursor < hours.end) bands.push({ start: cursor, end: hours.end, label: closedLabel, fill: "var(--closed, #e8edef)" });
   if (venue === "勝利校區健身房" && weekday === 2) {
     bands.push({ start: 17.5 * 60, end: 19.5 * 60, label: "教職員限定", fill: "var(--staff, #f8ecd4)" });
   }
-  return { ...hours, bands };
+  return { ...hours, bands, openSessions };
 }
 
 function bucketDay(points) {
@@ -647,8 +765,52 @@ function createPlot(panel) {
   const legend = panel.querySelector(".legend");
   const thresholdToggle = panel.querySelector(".threshold-toggle");
   const thresholdInput = panel.querySelector(".threshold-value");
+  const settingsToggle = panel.querySelector(".line-settings-toggle");
+  const hiddenLines = new Set();
+  let openLineSettings;
+
+  function styleFor(line, weekly) {
+    const key = panel.id + ":" + (line.mean ? "average" : line.label);
+    const preference = savedLineStyles[key];
+    const color = preference?.color;
+    const width = preference?.width;
+    return {
+      key,
+      color: typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : line.color,
+      width: Number.isFinite(width) && width >= MIN_LINE_WIDTH && width <= MAX_LINE_WIDTH
+        ? width : line.mean ? 2.8 : weekly ? 1.6 : 2.6
+    };
+  }
+
+  settingsToggle.addEventListener("click", () => openLineSettings?.());
   let hoverChart = null;
   let redraw;
+  let hoveredWeek = null;
+  let focusedWeek = null;
+  let highlightedGroup = null;
+  let highlightedItem = null;
+
+  function highlightWeek() {
+    if (highlightedGroup) {
+      const { parentElement, dataset } = highlightedGroup;
+      if (parentElement) {
+        const nextGroup = [...parentElement.children].find(group => Number(group.dataset.weekLine) > Number(dataset.weekLine));
+        parentElement.insertBefore(highlightedGroup, nextGroup ?? null);
+      }
+      highlightedGroup.classList.remove("is-highlighted");
+    }
+    highlightedItem?.classList.remove("is-highlighted");
+
+    const week = hoveredWeek ?? focusedWeek;
+    highlightedGroup = week === null ? null : chart.querySelector('[data-week-line="' + week + '"]');
+    highlightedItem = highlightedGroup ? legend.children[week] : null;
+    if (highlightedGroup) {
+      highlightedGroup.classList.add("is-highlighted");
+      highlightedGroup.parentElement.append(highlightedGroup);
+      highlightedItem?.classList.add("is-highlighted");
+    }
+  }
+
   thresholdInput.value = String(CROWDING_THRESHOLD);
   thresholdInput.addEventListener("input", () => redraw?.());
   thresholdToggle.addEventListener("click", () => {
@@ -658,6 +820,10 @@ function createPlot(panel) {
   });
 
   function showEmpty(message) {
+    hoveredWeek = focusedWeek = highlightedGroup = highlightedItem = null;
+    redraw = null;
+    openLineSettings = null;
+    settingsToggle.disabled = true;
     hoverChart = null;
     tooltip.hidden = true;
     plot.hidden = true;
@@ -673,7 +839,7 @@ function createPlot(panel) {
     for (const line of series) {
       for (const point of line.points) {
         highest = Math.max(highest, point.value);
-        if (!weekly || !hiddenWeeklyLines.has(line.label)) {
+        if (!hiddenLines.has(line.label)) {
           visiblePeak = Math.max(visiblePeak, point.value);
           if (!byTime.has(point.time)) byTime.set(point.time, []);
           byTime.get(point.time).push({ label: line.label, ...point });
@@ -709,10 +875,26 @@ function createPlot(panel) {
       description: clock(band.start) + "–" + clock(band.end) + " " + band.label
     }));
 
+    const period = weekly ? selectedPeakPeriod : null;
+    const periodHighlights = [];
+    if (period) {
+      const { start, end } = peakPeriodBounds(period);
+      for (const session of hours.openSessions) {
+        const highlightStart = Math.max(start, session.start);
+        const highlightEnd = Math.min(end, session.end);
+        if (highlightStart >= highlightEnd) continue;
+        const highlightLeft = x(highlightStart);
+        const highlightWidth = x(highlightEnd) - highlightLeft;
+        periodHighlights.push('<rect class="peak-period-highlight" x="' + (highlightLeft + .5) + '" y="' + (top + .5) +
+          '" width="' + Math.max(0, highlightWidth - 1) + '" height="' + (bottom - top - 1) + '" aria-hidden="true"/>');
+      }
+    }
+
     const elements = [
       ...bands.map(band => '<rect x="' + band.left + '" y="' + top + '" width="' + band.width +
         '" height="' + (bottom - top) + '" fill="' + band.fill + '" aria-hidden="true"><title>' +
         band.description + '</title></rect>'),
+      ...periodHighlights,
       '<text x="0" y="15">人數</text>',
       // '<text x="' + right + '" y="' + (height - 2) + '" text-anchor="end">台灣時間</text>'
     ];
@@ -741,10 +923,14 @@ function createPlot(panel) {
     }
 
     // 每條線各自判斷缺口，避免把休息時段或漏抓區間連起來。
-    for (const line of series) {
-      if (weekly && hiddenWeeklyLines.has(line.label)) continue;
+    elements.push("<g>");
+    for (const [index, line] of series.entries()) {
+      if (hiddenLines.has(line.label)) continue;
+      const { color, width: lineWidth } = styleFor(line, weekly);
       const opacity = weekly && !line.mean ? WEEKLY_LINE_OPACITY : 1;
       const gap = weekly ? SLOT_MINUTES : MAX_LINE_GAP;
+      elements.push('<g data-week-line="' + index + '" opacity="' + opacity +
+        '" style="--line-width:' + lineWidth + 'px">');
       let path = "";
       line.points.forEach((point, index) => {
         const previous = line.points[index - 1];
@@ -753,13 +939,14 @@ function createPlot(panel) {
         path += (connected ? "L" : "M") + x(point.time).toFixed(2) + "," + y(point.value).toFixed(2);
         if (!connected && (!next || next.time - point.time > gap)) {
           elements.push('<circle cx="' + x(point.time) + '" cy="' + y(point.value) +
-            '" r="3" fill="' + line.color + '" opacity="' + opacity + '"/>');
+            '" r="3" fill="' + color + '"/>');
         }
       });
-      elements.push('<path d="' + path + '" fill="none" stroke="' + line.color +
-        '" stroke-width="' + (line.mean ? 2.8 : (weekly ? 1.6 : 2.6)) +
-        '" stroke-linecap="round" stroke-linejoin="round" opacity="' + opacity + '"/>');
+      elements.push('<path d="' + path + '" fill="none" stroke="' + color +
+        '" stroke-width="' + lineWidth +
+        '" stroke-linecap="round" stroke-linejoin="round"/></g>');
     }
+    elements.push("</g>");
     for (const band of bands) {
       const label = band.width >= 128 ? band.description : band.label;
       elements.push('<text x="' + (band.left + band.width / 2) + '" y="' + (top - 6) +
@@ -774,37 +961,132 @@ function createPlot(panel) {
       '" stroke="var(--cursor, #526c63)" stroke-dasharray="3 4" visibility="hidden"/>');
     chart.setAttribute("viewBox", "0 0 " + width + " " + height);
     chart.setAttribute("aria-label", [panel.querySelector(".selection").textContent + "折線圖",
+      periodHighlights.length ? "已標示" + period.textContent + "的開放時段" : "",
       showThreshold ? thresholdLabel : "", ...bands.map(band => band.description)].filter(Boolean).join("，"));
     chart.innerHTML = elements.join("");
+    highlightWeek();
     hoverChart = byTime.size
       ? { x, left, right, byTime, times: [...byTime.keys()].sort((a, b) => a - b) }
       : null;
   }
 
   function renderSeries(series, weekly, hours) {
+    hoveredWeek = focusedWeek = highlightedGroup = highlightedItem = null;
     redraw = () => drawChart(series, weekly, hours);
-    redraw();
-    const items = series.map(line => {
+    const items = series.map((line, index) => {
       const item = document.createElement(weekly ? "button" : "span");
       item.className = "legend-item";
       if (weekly) {
         item.type = "button";
         item.classList.toggle("is-average", Boolean(line.mean));
-        item.setAttribute("aria-pressed", String(!hiddenWeeklyLines.has(line.label)));
+        if (!line.mean) {
+          item.addEventListener("pointerenter", event => {
+            if (event.pointerType === "touch") return;
+            hoveredWeek = index;
+            highlightWeek();
+          });
+          item.addEventListener("pointerleave", () => {
+            if (hoveredWeek === index) hoveredWeek = null;
+            highlightWeek();
+          });
+          item.addEventListener("focus", () => {
+            if (!item.matches(":focus-visible")) return;
+            focusedWeek = index;
+            highlightWeek();
+          });
+          item.addEventListener("blur", () => {
+            if (focusedWeek === index) focusedWeek = null;
+            highlightWeek();
+          });
+        }
         item.addEventListener("click", () => {
-          if (!hiddenWeeklyLines.delete(line.label)) hiddenWeeklyLines.add(line.label);
-          item.setAttribute("aria-pressed", String(!hiddenWeeklyLines.has(line.label)));
-          drawChart(series, weekly, hours);
+          setLineVisible(line, hiddenLines.has(line.label));
         });
       }
       const swatch = document.createElement("span");
       swatch.className = "swatch";
-      swatch.style.backgroundColor = line.color;
-      if (weekly && !line.mean) swatch.style.opacity = WEEKLY_LINE_OPACITY;
+      if (weekly && !line.mean) swatch.style.setProperty("--swatch-opacity", WEEKLY_LINE_OPACITY);
       item.append(swatch, line.label);
       return item;
     });
+    function refreshLines() {
+      series.forEach((line, index) => {
+        const item = items[index];
+        const visible = !hiddenLines.has(line.label);
+        item.firstElementChild.style.backgroundColor = styleFor(line, weekly).color;
+        if (weekly) item.setAttribute("aria-pressed", String(visible));
+        else item.dataset.hidden = String(!visible);
+      });
+      redraw();
+    }
+
+    function setLineVisible(line, visible) {
+      if (visible) hiddenLines.delete(line.label);
+      else hiddenLines.add(line.label);
+      refreshLines();
+    }
+
+    function renderLineSettings() {
+      const accent = getComputedStyle(panel).getPropertyValue("--accent").trim();
+      const rows = series.map(line => {
+        const { key, color, width } = styleFor(line, weekly);
+        const row = document.createElement("div");
+        row.className = "line-settings-row";
+        const label = document.createElement("label");
+        const visible = document.createElement("input");
+        visible.type = "checkbox";
+        visible.checked = !hiddenLines.has(line.label);
+        visible.setAttribute("aria-label", "顯示 " + line.label);
+        visible.addEventListener("change", () => setLineVisible(line, visible.checked));
+        label.append(visible, line.label);
+
+        const colorInput = document.createElement("input");
+        colorInput.type = "color";
+        colorInput.value = color === AVERAGE_COLOR ? accent : color;
+        colorInput.setAttribute("aria-label", line.label + "顏色");
+        colorInput.title = "線條顏色";
+        colorInput.addEventListener("input", () => {
+          savedLineStyles[key] = { ...savedLineStyles[key], color: colorInput.value };
+          saveLineStyles();
+          refreshLines();
+        });
+
+        const widthInput = document.createElement("input");
+        const widthValue = document.createElement("output");
+        widthInput.type = "range";
+        widthInput.min = MIN_LINE_WIDTH;
+        widthInput.max = MAX_LINE_WIDTH;
+        widthInput.step = .1;
+        widthInput.value = width;
+        widthInput.setAttribute("aria-label", line.label + "粗細（像素）");
+        widthInput.title = "線條粗細";
+        widthValue.value = widthInput.value;
+        widthInput.addEventListener("input", () => {
+          savedLineStyles[key] = { ...savedLineStyles[key], width: widthInput.valueAsNumber };
+          widthValue.value = widthInput.value;
+          saveLineStyles();
+          refreshLines();
+        });
+        row.append(label, colorInput, widthInput, widthValue);
+        return row;
+      });
+      lineSettingsList.replaceChildren(...rows);
+    }
+
+    settingsToggle.disabled = false;
+    openLineSettings = () => {
+      byId("line-settings-title").textContent = (weekly ? "同星期比較" : "單日走勢") + "線條設定";
+      renderLineSettings();
+      lineSettingsReset.onclick = () => {
+        for (const line of series) delete savedLineStyles[styleFor(line, weekly).key];
+        saveLineStyles();
+        renderLineSettings();
+        refreshLines();
+      };
+      lineSettingsDialog.showModal();
+    };
     legend.replaceChildren(...items);
+    refreshLines();
   }
 
   chart.addEventListener("pointermove", event => {
@@ -850,7 +1132,7 @@ function createPlot(panel) {
 
   chart.addEventListener("pointerleave", hideCursor);
   chart.addEventListener("pointercancel", hideCursor);
-  return { renderSeries, showEmpty };
+  return { renderSeries, showEmpty, redraw: () => redraw?.() };
 }
 
 const dailyPanel = byId("daily");
@@ -881,30 +1163,85 @@ function renderDaily(venue, venueIndex) {
     chartHours(venue, weekdayOf(day)));
 }
 
+const weeklyPeakSummary = weeklyPanel.querySelector(".summary");
+const weeklyPeakPeriods = weeklyPanel.querySelector(".peak-periods");
+const peakPeriodButtons = [...weeklyPeakPeriods.querySelectorAll("button")];
+let weeklyPeakPoints = [];
+let selectedPeakPeriod = null;
+
+function peakPeriodBounds(period) {
+  return { start: Number(period?.dataset.start ?? 0), end: Number(period?.dataset.end ?? 1440) };
+}
+
+function updateWeeklyPeaks() {
+  const { start, end } = peakPeriodBounds(selectedPeakPeriod);
+  const peaks = formatPeaks(weeklyPeakPoints.filter(point => point.time >= start && point.time < end));
+  weeklyPeakSummary.textContent = "尖峰時段 - " + (peaks || "這段時間沒有紀錄");
+}
+
+for (const button of peakPeriodButtons) {
+  button.addEventListener("click", () => {
+    const nextPeriod = button === selectedPeakPeriod ? null : button;
+    selectedPeakPeriod?.setAttribute("aria-pressed", "false");
+    selectedPeakPeriod = nextPeriod;
+    selectedPeakPeriod?.setAttribute("aria-pressed", "true");
+    updateWeeklyPeaks();
+    weeklyPlot.redraw();
+  });
+}
+
+function demoWeeklySeries(openSessions) {
+  return COLORS.map((color, week) => ({
+    label: "範例 " + (week + 1),
+    color,
+    points: openSessions.flatMap(({ start, end }) => {
+      const points = [];
+      for (let time = start; time <= end; time += SLOT_MINUTES) {
+        const progress = (time - start) / (end - start);
+        const activity = Math.sin(Math.PI * progress);
+        const dayRhythm = Math.sin(time / 42 + week * .65);
+        const variation = Math.sin(time / 12 + week * 1.7);
+        const value = Math.round(8 + activity * (29 + week + 12 * dayRhythm + 5 * variation));
+        points.push({ time, value });
+      }
+      return points;
+    })
+  }));
+}
+
 function renderWeekly(venue, venueIndex) {
   const weekday = selectedWeekday;
-  const summary = weeklyPanel.querySelector(".summary");
+  weeklyPeakPeriods.hidden = true;
   const range = weeklyPanel.querySelector(".selection-range");
   weeklyPanel.querySelector(".selection-name").textContent = WEEKDAYS[weekday] + " - " + venue;
-  summary.textContent = "";
+  weeklyPeakSummary.textContent = "";
   range.textContent = "";
 
-  if (!dates.length) return weeklyPlot.showEmpty("載入 CSV 後，就能比較不同週的同一天。");
-  const matching = dates.filter(date => weekdayOf(date) === weekday && pointsFor(date, venueIndex).length);
-  const selected = weeksInput.value === "all" ? matching : matching.slice(-Number(weeksInput.value));
-  if (!selected.length) return weeklyPlot.showEmpty("這個場館目前沒有" + WEEKDAYS[weekday] + "的紀錄。");
+  const hours = chartHours(venue, weekday);
+  let weeklySeries;
+  if (showWeeklyDemo) {
+    weeklySeries = demoWeeklySeries(hours.openSessions);
+    range.textContent = " · 模擬資料（配色預覽）";
+  } else {
+    if (!dates.length) return weeklyPlot.showEmpty("載入 CSV 後，就能比較不同週的同一天。");
+    const matching = dates.filter(date => weekdayOf(date) === weekday && pointsFor(date, venueIndex).length);
+    const selected = weeksInput.value === "all" ? matching : matching.slice(-Number(weeksInput.value));
+    if (!selected.length) return weeklyPlot.showEmpty("這個場館目前沒有" + WEEKDAYS[weekday] + "的紀錄。");
 
-  const weeklySeries = selected.map((date, index) => ({
-    label: date, color: COLORS[index % COLORS.length], points: bucketDay(pointsFor(date, venueIndex))
-  }));
+    weeklySeries = selected.map((date, index) => ({
+      label: date, color: COLORS[index % COLORS.length], points: bucketDay(pointsFor(date, venueIndex))
+    }));
+    const dateRange = selected.length === 1 ? selected[0] : selected[0] + " ～ " + selected.at(-1);
+    range.textContent = "  " + selected.length + "週 " + dateRange;
+  }
   const mean = meanAcrossDates(weeklySeries);
-  const dateRange = selected.length === 1 ? selected[0] : selected[0] + " ～ " + selected.at(-1);
-  range.textContent = "  " + selected.length + "週 " + dateRange;
   // summary.textContent = "Peak times - " + formatPeaks(mean);
-  summary.textContent = "尖峰時段 - " + formatPeaks(mean);
+  weeklyPeakPoints = mean;
+  weeklyPeakPeriods.hidden = false;
+  updateWeeklyPeaks();
   weeklyPlot.renderSeries([...weeklySeries, {
-    label: "跨週平均", color: AVERAGE_COLOR, points: mean, mean: true
-  }], true, chartHours(venue, weekday));
+    label: showWeeklyDemo ? "範例平均" : "跨週平均", color: AVERAGE_COLOR, points: mean, mean: true
+  }], true, hours);
 }
 
 function render() {
@@ -931,6 +1268,12 @@ venueButtons.forEach((button, index) => {
     button.setAttribute("aria-pressed", "true");
     render();
   });
+});
+weeklyDemoToggle.addEventListener("click", () => {
+  showWeeklyDemo = !showWeeklyDemo;
+  weeklyDemoToggle.setAttribute("aria-pressed", String(showWeeklyDemo));
+  weeksInput.disabled = showWeeklyDemo;
+  renderWeekly(VENUES[venueIndex], venueIndex);
 });
 for (const control of [dayInput, weeksInput]) {
   control.addEventListener("change", render);
