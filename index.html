@@ -49,7 +49,7 @@
   }
   #theme-toggle:is(:hover, :focus-visible) .theme-tooltip { display: block; }
   button, select, input { font: inherit; }
-  button, select, input[type="date"] {
+  button, select {
     min-height: 42px; padding: 8px 12px; color: var(--ink); background: var(--paper);
     border: 1px solid #c6d7ce; border-radius: 9px;
   }
@@ -91,6 +91,33 @@
   .dashboard > .card { padding-bottom: 18px; }
   .filters, .date-row { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
   .filters { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  #daily .date-row { position: relative; width: 100%; }
+  #day { min-width: 134px; font-size: 15px; }
+  .calendar-panel {
+    position: absolute; z-index: 10; top: calc(100% + 6px); left: 0;
+    width: min(290px, 100%); padding: 10px; color: var(--ink); font-size: 15px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 8px 24px #10252126;
+  }
+  .calendar-month-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px;
+  }
+  .calendar-panel button { min-height: 32px; padding: 3px 6px; border: 0; background: transparent; }
+  .calendar-panel button:hover:enabled:not([aria-pressed="true"]) { background: var(--tint); }
+  .calendar-month-row button {
+    display: grid; place-items: center; width: 32px; height: 32px;
+    padding: 0; font-size: 24px; line-height: 1;
+  }
+  .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+  .calendar-weekdays { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+  .calendar-grid button { padding-inline: 0; }
+  .calendar-grid button:disabled { opacity: .5; }
+  .calendar-grid button[aria-pressed="true"] {
+    color: var(--paper);
+    background: var(--accent);
+    background: hsl(from var(--accent) h calc(s + 5) calc(l + 7));
+    font-weight: 700;
+  }
   .field { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 640; }
   .field select, .field input { font-size: 15px; font-weight: 500; }
   /* #weekday { width: 112px; } */
@@ -186,9 +213,9 @@
     fill: var(--crowding, #b91c1c); stroke: var(--paper); stroke-width: 3px; paint-order: stroke;
   }
   .tooltip {
-    position: absolute; z-index: 1; max-width: min(255px, 100%); max-height: 230px;
-    overflow: auto; padding: 9px 12px; background: #17332d; color: #fff; border-radius: 9px;
-    font-size: 13px; line-height: 1.5; white-space: pre-line; box-shadow: 0 5px 18px #12282025;
+    position: fixed; z-index: 4; width: max-content;
+    padding: 9px 12px; background: #17332d; color: #fff; border-radius: 9px;
+    font-size: 13px; line-height: 1.5; white-space: pre; box-shadow: 0 5px 18px #12282025;
     pointer-events: none;
   }
   .legend { display: flex; align-items: center; gap: 4px 18px; flex-wrap: wrap; min-height: 28px; margin-top: 11px; }
@@ -255,7 +282,7 @@
   [data-theme="dark"][data-venue="victory"], [data-theme="dark"] [data-venue="victory"] {
     --accent: #fb9ba9; --tint: #4b2c3a; --page: #251923;
   }
-  [data-theme="dark"] :is(button, select, input[type="date"]) { border-color: var(--line); }
+  [data-theme="dark"] :is(button, select) { border-color: var(--line); }
   [data-theme="dark"] button:focus-visible { outline-offset: 2px; }
   [data-theme="dark"] #weeks {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a9bacb' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
@@ -299,11 +326,22 @@
     <section class="card" id="daily" aria-labelledby="daily-heading">
       <h2 class="panel-heading" id="daily-heading">單日走勢</h2>
       <div class="filters">
-      <div class="date-row">
-        <label class="field"><input id="day" type="date" aria-label="日期"></label>
-        <button type="button" id="previous" title="上一個有紀錄的日期" aria-label="上一個有紀錄的日期">←</button>
-        <button type="button" id="next" title="下一個有紀錄的日期" aria-label="下一個有紀錄的日期">→</button>
-      </div>
+        <div class="date-row">
+          <button type="button" id="day" aria-expanded="false" aria-controls="calendar-panel" disabled>選擇日期</button>
+          <button type="button" id="previous" title="上一個有紀錄的日期" aria-label="上一個有紀錄的日期">←</button>
+          <button type="button" id="next" title="下一個有紀錄的日期" aria-label="下一個有紀錄的日期">→</button>
+          <div class="calendar-panel" id="calendar-panel" role="group" aria-label="選擇日期" hidden>
+            <div class="calendar-month-row">
+              <button type="button" id="calendar-previous" aria-label="上個月">‹</button>
+              <strong id="calendar-month" aria-live="polite"></strong>
+              <button type="button" id="calendar-next" aria-label="下個月">›</button>
+            </div>
+            <div class="calendar-grid calendar-weekdays" aria-hidden="true">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div class="calendar-grid" id="calendar-days"></div>
+          </div>
+        </div>
       </div>
       <div class="chart-header">
         <div class="selection-row">
@@ -480,7 +518,11 @@ scheduleDialog.addEventListener("click", event => {
   }
 });
 const venueButtons = [...document.querySelectorAll(".venues button")];
-const dayInput = byId("day");
+const dayButton = byId("day");
+const calendarPanel = byId("calendar-panel");
+const calendarPrevious = byId("calendar-previous");
+const calendarNext = byId("calendar-next");
+const calendarDays = byId("calendar-days");
 const weekdayGroup = byId("weekday");
 const weeksInput = byId("weeks");
 const weeklyDemoToggle = byId("weekly-demo");
@@ -514,6 +556,9 @@ const updateTimeFormat = new Intl.DateTimeFormat("sv-SE", {
 
 let recordsByDate = new Map();
 let dates = [];
+let dailyDates = new Set();
+let selectedDay = "";
+let calendarMonth;
 let requestId = 0;
 let venueIndex = 0;
 
@@ -647,16 +692,12 @@ async function loadCsv(file) {
     const firstLoad = !dates.length;
     recordsByDate = result.data;
     dates = [...recordsByDate.keys()].sort();
-    dayInput.min = dates[0] ?? "";
-    dayInput.max = dates.at(-1) ?? "";
+    updateDailyDates();
     const latest = dates.at(-1);
     const lastSample = recordsByDate.get(latest)?.at(-1);
     byId("data-updated").textContent = Number.isFinite(modifiedAt) && modifiedAt > 0
-      ? " · 上次更新 " + updateTimeFormat.format(modifiedAt) + "（臺灣時間）"
+      ? " · 上次更新 " + updateTimeFormat.format(modifiedAt)
       : lastSample ? " · 最新紀錄 " + latest + " " + clock(lastSample[0]) : "";
-    if (latest && (!dayInput.value || dayInput.value < dates[0] || dayInput.value > latest)) {
-      dayInput.value = latest;
-    }
     if (firstLoad && latest) selectWeekday(weekdayOf(latest));
     setStatus(result.skipped ? "已略過 " + result.skipped + " 筆格式不完整的資料。" : "");
     render();
@@ -678,6 +719,49 @@ function pointsFor(day, venueIndex) {
   return points
     .filter(point => point.time >= hours.start && Math.floor(point.time) <= hours.end)
     .map(point => ({ ...point, time: Math.min(point.time, hours.end) }));
+}
+
+function updateDailyDates() {
+  dailyDates = new Set(dates.filter(day => pointsFor(day, venueIndex).length));
+  if (!dailyDates.has(selectedDay)) selectedDay = [...dailyDates].at(-1) ?? "";
+  setCalendarExpanded(false);
+}
+
+function setCalendarExpanded(expanded) {
+  calendarPanel.hidden = !expanded;
+  dayButton.setAttribute("aria-expanded", String(expanded));
+}
+
+function renderCalendar() {
+  const month = calendarMonth.toISOString().slice(0, 7);
+  const year = calendarMonth.getUTCFullYear();
+  const monthIndex = calendarMonth.getUTCMonth();
+  const lastDay = new Date(calendarMonth);
+  lastDay.setUTCMonth(monthIndex + 1, 0);
+
+  byId("calendar-month").textContent = year + " 年 " + (monthIndex + 1) + " 月";
+  const availableDays = [...dailyDates];
+  calendarPrevious.disabled = month <= availableDays[0].slice(0, 7);
+  calendarNext.disabled = month >= availableDays.at(-1).slice(0, 7);
+  calendarDays.replaceChildren();
+  for (let number = 1; number <= lastDay.getUTCDate(); number++) {
+    const day = month + "-" + String(number).padStart(2, "0");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = number;
+    button.disabled = !dailyDates.has(day);
+    button.setAttribute("aria-label", day + " " + WEEKDAYS[weekdayOf(day)] + (button.disabled ? "，無資料" : ""));
+    button.setAttribute("aria-pressed", String(day === selectedDay));
+    if (number === 1) button.style.gridColumnStart = calendarMonth.getUTCDay() + 1;
+    button.addEventListener("click", () => {
+      if (!dailyDates.has(day)) return;
+      selectedDay = day;
+      setCalendarExpanded(false);
+      render();
+      dayButton.focus({ preventScroll: true });
+    });
+    calendarDays.append(button);
+  }
 }
 
 function gymAxisHours(weekday) {
@@ -760,7 +844,6 @@ function formatValue(value) {
 function createPlot(panel) {
   const chart = panel.querySelector(".chart");
   const plot = panel.querySelector(".plot");
-  const canvas = panel.querySelector(".plot-canvas");
   const tooltip = panel.querySelector(".tooltip");
   const legend = panel.querySelector(".legend");
   const thresholdToggle = panel.querySelector(".threshold-toggle");
@@ -928,7 +1011,7 @@ function createPlot(panel) {
       if (hiddenLines.has(line.label)) continue;
       const { color, width: lineWidth } = styleFor(line, weekly);
       const opacity = weekly && !line.mean ? WEEKLY_LINE_OPACITY : 1;
-      const gap = weekly ? SLOT_MINUTES : MAX_LINE_GAP;
+      const gap = weekly ? SLOT_MINUTES*2 : MAX_LINE_GAP;
       elements.push('<g data-week-line="' + index + '" opacity="' + opacity +
         '" style="--line-width:' + lineWidth + 'px">');
       let path = "";
@@ -1121,8 +1204,13 @@ function createPlot(panel) {
     if (items.length > visibleItems.length) labels.push("另有 " + (items.length - visibleItems.length) + " 天");
     tooltip.textContent = clock(closest) + "\n" + labels.join("\n");
     tooltip.hidden = false;
-    tooltip.style.left = Math.max(0, Math.min(positionX + 10, canvas.clientWidth - tooltip.offsetWidth)) + "px";
-    tooltip.style.top = Math.max(0, Math.min(event.clientY - bounds.top - 14, canvas.clientHeight - tooltip.offsetHeight)) + "px";
+    const margin = 8;
+    const anchorX = bounds.left + positionX;
+    const maxLeft = document.documentElement.clientWidth - tooltip.offsetWidth - margin;
+    const maxTop = document.documentElement.clientHeight - tooltip.offsetHeight - margin;
+    const preferredLeft = anchorX + 10 <= maxLeft ? anchorX + 10 : anchorX - tooltip.offsetWidth - 10;
+    tooltip.style.left = Math.max(margin, Math.min(preferredLeft, maxLeft)) + "px";
+    tooltip.style.top = Math.max(margin, Math.min(event.clientY - 14, maxTop)) + "px";
   });
 
   function hideCursor() {
@@ -1132,6 +1220,7 @@ function createPlot(panel) {
 
   chart.addEventListener("pointerleave", hideCursor);
   chart.addEventListener("pointercancel", hideCursor);
+  window.addEventListener("scroll", hideCursor, { passive: true });
   return { renderSeries, showEmpty, redraw: () => redraw?.() };
 }
 
@@ -1146,17 +1235,20 @@ function formatPeaks(points) {
 }
 
 function renderDaily(venue, venueIndex) {
-  const day = dayInput.value;
-  byId("previous").disabled = !day || !dates.some(date => date < day);
-  byId("next").disabled = !day || !dates.some(date => date > day);
+  const day = selectedDay;
+  dayButton.textContent = day ? day + " ▾" : "選擇日期";
+  dayButton.setAttribute("aria-label", day ? "選擇日期，目前為 " + day : "選擇日期");
+  dayButton.disabled = !dailyDates.size;
+  const availableDays = [...dailyDates];
+  byId("previous").disabled = !day || day === availableDays[0];
+  byId("next").disabled = !day || day === availableDays.at(-1);
   const summary = dailyPanel.querySelector(".summary");
   dailyPanel.querySelector(".selection").textContent = day ? day + " " + WEEKDAYS[weekdayOf(day)] + " - " + venue : venue;
   summary.textContent = "";
 
   if (!dates.length) return dailyPlot.showEmpty("載入有資料的 CSV 後，就能從日曆選擇日期。");
-  if (!day) return dailyPlot.showEmpty("請從日曆選擇日期。");
+  if (!day) return dailyPlot.showEmpty("這個場館目前沒有人數紀錄。");
   const points = pointsFor(day, venueIndex);
-  if (!points.length) return dailyPlot.showEmpty("這一天沒有此場館的人數紀錄。");
   // summary.textContent = "Peak times - " + formatPeaks(points);
   summary.textContent = "尖峰時段 - " + formatPeaks(points);
   dailyPlot.renderSeries([{ label: venue, color: AVERAGE_COLOR, points }], false,
@@ -1250,20 +1342,51 @@ function render() {
   renderWeekly(venue, venueIndex);
 }
 
+dayButton.addEventListener("click", () => {
+  const expanded = calendarPanel.hidden;
+  if (expanded) showSelectedMonth();
+  setCalendarExpanded(expanded);
+});
+const dateRow = dayButton.closest(".date-row");
+dateRow.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || calendarPanel.hidden) return;
+  event.preventDefault();
+  setCalendarExpanded(false);
+  dayButton.focus({ preventScroll: true });
+});
+document.addEventListener("pointerdown", event => {
+  if (calendarPanel.hidden || calendarPanel.contains(event.target) || dayButton.contains(event.target)) return;
+  setCalendarExpanded(false);
+}, { capture: true });
+
+function showSelectedMonth() {
+  calendarMonth = new Date(selectedDay.slice(0, 7) + "-01T00:00:00Z");
+  renderCalendar();
+}
+
+for (const [button, offset] of [[calendarPrevious, -1], [calendarNext, 1]]) {
+  button.addEventListener("click", () => {
+    calendarMonth.setUTCMonth(calendarMonth.getUTCMonth() + offset);
+    renderCalendar();
+  });
+}
 byId("previous").addEventListener("click", () => {
-  const previous = dates.findLast(date => date < dayInput.value);
-  if (previous) dayInput.value = previous;
+  const previous = [...dailyDates].findLast(date => date < selectedDay);
+  if (previous) selectedDay = previous;
+  if (!calendarPanel.hidden) showSelectedMonth();
   render();
 });
 byId("next").addEventListener("click", () => {
-  const next = dates.find(date => date > dayInput.value);
-  if (next) dayInput.value = next;
+  const next = [...dailyDates].find(date => date > selectedDay);
+  if (next) selectedDay = next;
+  if (!calendarPanel.hidden) showSelectedMonth();
   render();
 });
 venueButtons.forEach((button, index) => {
   button.addEventListener("click", () => {
     venueButtons[venueIndex].setAttribute("aria-pressed", "false");
     venueIndex = index;
+    updateDailyDates();
     document.documentElement.dataset.venue = button.dataset.venue;
     button.setAttribute("aria-pressed", "true");
     render();
@@ -1275,9 +1398,7 @@ weeklyDemoToggle.addEventListener("click", () => {
   weeksInput.disabled = showWeeklyDemo;
   renderWeekly(VENUES[venueIndex], venueIndex);
 });
-for (const control of [dayInput, weeksInput]) {
-  control.addEventListener("change", render);
-}
+weeksInput.addEventListener("change", render);
 byId("open-file").addEventListener("click", () => byId("file").click());
 byId("file").addEventListener("change", event => {
   const file = event.target.files[0];
