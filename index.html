@@ -1326,7 +1326,11 @@ function renderWeekly(venue, venueIndex) {
     const dateRange = selected.length === 1 ? selected[0] : selected[0] + " ～ " + selected.at(-1);
     range.textContent = "  " + selected.length + "週 " + dateRange;
   }
-  const mean = meanAcrossDates(weeklySeries);
+  // 排除休館的情況
+  const mean = meanAcrossDates(weeklySeries.filter(line =>
+    showWeeklyDemo ||
+    (recordsByDate.get(line.label) ?? []).some(([, counts]) => counts[venueIndex] > 0)
+  ));
   // summary.textContent = "Peak times - " + formatPeaks(mean);
   weeklyPeakPoints = mean;
   weeklyPeakPeriods.hidden = false;
